@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asisten Chat Secret AI</title>
+    <!-- Memuat Tailwind CSS dan font Inter -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; 
+            /* Mengisi seluruh layar */
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0;
+            margin: 0;
+            overflow: hidden; 
+        }
+
+        /* CHAT CONTAINER: Selalu 100% Viewport (Sistem Fullscreen) */
+        .chat-container {
+            width: 100vw;
+            height: 100vh; 
+            background-color: #0c121e;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Kontainer utama tidak scroll */
+            border-radius: 0; 
+            box-shadow: none;
+        }
+        
+        /* Gaya-gaya umum untuk kerapian UI */
+        .chat-header {
+            background-color: #1f2937; 
+            padding: 16px;
+            color: white;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #374151;
+            flex-shrink: 0; /* Pastikan header tidak mengecil */
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: #8b5cf6; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            border: 2px solid #a78bfa;
+            flex-shrink: 0;
+        }
+
+        .chat-body {
+            flex-grow: 1; /* Memastikan body mengambil sisa ruang vertikal */
+            overflow-y: auto;
+            padding: 10px 15px;
+            background-color: #18202b; 
+            scroll-behavior: smooth; 
+        }
+        .chat-body::-webkit-scrollbar {
+            width: 6px;
+            background-color: #18202b;
+        }
+        .chat-body::-webkit-scrollbar-thumb {
+            background-color: #4b5563;
+            border-radius: 3px;
+        }
+        
+        .chat-footer {
+            background-color: #1f2937; 
+            padding: 10px 15px;
+            display: flex;
+            flex-direction: column; 
+            gap: 8px; 
+            border-top: 1px solid #374151;
+            flex-shrink: 0; /* Pastikan footer tidak mengecil */
+        }
+
+        .message-bubble {
+            max-width: 85%;
+            padding: 8px 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            position: relative;
+            word-wrap: break-word;
+            font-size: 0.95rem;
+            line-height: 1.5; 
+        }
+
+        .user-message {
+            background-color: #06b6d4; 
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 2px;
+        }
+
+        .ai-message {
+            background-color: #374151; 
+            color: #e5e7eb;
+            margin-right: auto;
+            border-bottom-left-radius: 2px;
+        }
+        
+        .sources-bubble {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            margin-top: -5px;
+            margin-bottom: 12px;
+            padding: 4px 12px;
+            text-align: left;
+            border-radius: 8px;
+            background-color: #2c3440;
+            max-width: 85%;
+            margin-right: auto;
+        }
+
+        .loading-bubble {
+            background-color: #374151;
+            color: #e5e7eb;
+            width: fit-content;
+        }
+        .dot {
+            height: 8px;
+            width: 8px;
+            background-color: #8b5cf6;
+            border-radius: 50%;
+            display: inline-block;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .dot-2 { animation-delay: -0.32s; }
+        .dot-3 { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+
+        .recording {
+            animation: pulse-mic 1s infinite;
+            background-color: #ef4444 !important; 
+        }
+        @keyframes pulse-mic {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        
+        .message-bubble strong {
+            font-weight: 700;
+            color: #a78bfa; 
+        }
+        .message-bubble em {
+            font-style: italic;
+            color: #c4b5fd;
+        }
+        .error-message {
+            background-color: #991b1b; 
+            color: white;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Chat Container -->
+    <div id="appContainer" class="chat-container">
+        <!-- Header Chat dengan Profil AI dan Tombol Clear -->
+        <header class="chat-header">
+            <!-- Profil Avatar AI -->
+            <div class="avatar">
+                <!-- Ikon SVG AI -->
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1v-3.25m-7.46-1.5c-1.38-1.38-1.38-3.62 0-5s3.62-1.38 5 0c1.38 1.38 1.38 3.62 0 5s-3.62 1.38-5 0zM12 21h2m-2-12v-2m-2 4h-2m4 0h2"/>
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-lg font-semibold">Secret AI</h2>
+                <p class="text-xs text-green-400">Online</p>
+            </div>
+            
+            <!-- Tombol Bersihkan Chat (Clear History) -->
+            <button id="clearButton" onclick="clearChatHistory()" 
+                class="text-gray-400 hover:text-red-400 transition duration-150 p-2 rounded-full ml-auto"
+                title="Bersihkan Semua Riwayat Chat">
+                <!-- Ikon Tong Sampah -->
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+            </button>
+            
+        </header>
+
+        <!-- Body Chat (Riwayat Pesan) -->
+        <div id="chatHistory" class="chat-body">
+            <!-- Pesan Pembuka (Kasual) -->
+            <div class="flex justify-start">
+                <div class="message-bubble ai-message">
+                     Halo! Gue **Secret AI**, asisten keren 2025.
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Footer Chat -->
+        <footer class="chat-footer">
+             <!-- Search Toggle -->
+            <div class="w-full flex justify-end items-center text-xs text-gray-400">
+                <label for="searchToggle" class="flex items-center cursor-pointer">
+                    <input type="checkbox" id="searchToggle" class="sr-only peer" checked>
+                    <div class="relative w-9 h-5 bg-gray-600 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-teal-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:border-gray-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+                    <span class="ms-2 text-sm font-medium text-gray-300">Akses Web Real-Time</span>
+                </label>
+            </div>
+            
+            <!-- Original Input Row -->
+            <div class="flex w-full gap-2">
+                <textarea id="promptInput" rows="1" placeholder="Ketik pesan atau tekan mic untuk bicara..."
+                    class="flex-grow p-2.5 bg-gray-700 text-white border border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 resize-none overflow-hidden"
+                    oninput="autoResizeTextarea(this)" onkeydown="handleKeyDown(event)"></textarea>
+                
+                <!-- Tombol Voice Input -->
+                <button id="voiceButton" onclick="startVoiceInput()"
+                    class="p-3 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition duration-150 disabled:bg-indigo-800 disabled:opacity-50 flex items-center justify-center cursor-pointer"
+                    title="Mulai Rekam Suara (hanya di Chrome/Edge)">
+                    <!-- Ikon Mikrofon -->
+                    <svg id="micIcon" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-2.9c0 3.03-2.43 5.5-5.3 5.5s-5.3-2.47-5.3-5.5H5c0 3.53 2.61 6.43 6 6.94V21h2v-3.06c3.39-.51 6-3.41 6-6.94h-2.7z"/>
+                    </svg>
+                </button>
+
+                <!-- Tombol Kirim -->
+                <button id="sendButton" onclick="sendMessage()" disabled
+                    class="p-3 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition duration-150 disabled:bg-indigo-800 disabled:opacity-50 cursor-pointer"
+                    title="Kirim Pesan">
+                    <!-- Ikon Kirim (Send Icon) -->
+                    <svg class="w-6 h-6 transform rotate-45 -mt-0.5 -mr-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                    </svg>
+                </button>
+            </div>
+        </footer>
+        
+        <!-- Developer Credit -->
+        <div class="text-xs text-gray-500 p-2 text-center bg-[#1f2937] border-t border-[#374151] flex-shrink-0">
+            Developed by <span class="text-indigo-400 font-semibold">Prince Xenzx</span>
+        </div>
+    </div>
+
+    <!-- Logika JavaScript dan Integrasi API -->
+    <script>
+        // Variabel Global
+        const apiKey = "AIzaSyDbXmyoM9UOxr9QMnkDNSDpXBa8eK9pPpQ"; 
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const MAX_RETRIES = 3;
+        const INITIAL_DELAY = 1000;
+        
+        let isSending = false;
+        let isRecording = false;
+        let chatHistory = []; 
+        
+        // Dapatkan elemen DOM
+        const chatHistoryDiv = document.getElementById('chatHistory');
+        const promptInput = document.getElementById('promptInput');
+        const sendButton = document.getElementById('sendButton');
+        const voiceButton = document.getElementById('voiceButton');
+        const searchToggle = document.getElementById('searchToggle');
+
+        // --- FUNGSI UTILITY ---
+
+        function formatMarkdown(text) {
+            text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            text = text.replace(/\n/g, '<br>');
+            return text;
+        }
+
+        const updateButtonStates = () => {
+            const isEmpty = promptInput.value.trim() === '';
+            const isBusy = isSending || isRecording;
+
+            sendButton.disabled = isEmpty || isBusy;
+            voiceButton.disabled = isBusy; 
+            searchToggle.disabled = isBusy;
+            promptInput.disabled = isBusy; 
+
+            if (isRecording) {
+                voiceButton.classList.add('recording');
+                voiceButton.innerHTML = `<svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>`; 
+            } else {
+                voiceButton.classList.remove('recording');
+                voiceButton.innerHTML = `<svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-2.9c0 3.03-2.43 5.5-5.3 5.5s-5.3-2.47-5.3-5.5H5c0 3.53 2.61 6.43 6 6.94V21h2v-3.06c3.39-.51 6-3.41 6-6.94h-2.7z"/></svg>`; 
+            }
+        };
+        promptInput.addEventListener('input', updateButtonStates);
+
+        function autoResizeTextarea(element) {
+            const maxHeight = 150; 
+            element.style.height = 'auto';
+            if (element.scrollHeight > maxHeight) {
+                element.style.height = maxHeight + 'px';
+                element.style.overflowY = 'scroll';
+            } else {
+                element.style.height = element.scrollHeight + 'px';
+                element.style.overflowY = 'hidden';
+            }
+            updateButtonStates();
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey && !sendButton.disabled) {
+                event.preventDefault(); 
+                sendMessage();
+            }
+        }
+
+        function scrollToBottom() {
+            chatHistoryDiv.scrollTop = chatHistoryDiv.scrollHeight;
+        }
+
+        function renderMessage(text, role, isError = false) {
+            const wrapperClass = role === 'user' ? 'justify-end' : 'justify-start';
+            const bubbleClass = role === 'user' ? 'user-message' : 'ai-message';
+
+            const messageWrapper = document.createElement('div');
+            messageWrapper.className = `flex ${wrapperClass}`;
+            
+            const messageBubble = document.createElement('div');
+            const errorClass = isError ? 'error-message' : ''; 
+            
+            messageBubble.className = `message-bubble ${bubbleClass} ${errorClass}`;
+            messageBubble.innerHTML = role === 'model' ? formatMarkdown(text) : text.replace(/\n/g, '<br>');
+
+            messageWrapper.appendChild(messageBubble);
+            chatHistoryDiv.appendChild(messageWrapper);
+            scrollToBottom();
+            return messageBubble;
+        }
+
+        function renderGroundingSources(sources) {
+            if (!sources || sources.length === 0) return;
+
+            const sourceWrapper = document.createElement('div');
+            sourceWrapper.className = 'sources-bubble';
+
+            let html = 'Dari web: ';
+            sources.slice(0, 3).forEach((source, index) => { 
+                if (index > 0) html += ', ';
+                const title = source.title || 'Sumber Tidak Dikenal';
+                const safeTitle = title.replace(/[^a-zA-Z0-9\s]/g, '').substring(0, 40) + '...'; 
+                html += `<a href="${source.uri}" target="_blank" class="text-indigo-300 hover:text-indigo-200 underline" title="${title}">${safeTitle}</a>`;
+            });
+            sourceWrapper.innerHTML = html;
+            
+            chatHistoryDiv.appendChild(sourceWrapper);
+            scrollToBottom();
+        }
+        
+        function toggleLoadingIndicator(show) {
+            const existingIndicator = document.getElementById('loadingIndicator');
+
+            if (show) {
+                if (existingIndicator) return existingIndicator; 
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex justify-start';
+                wrapper.id = 'loadingIndicator';
+
+                const bubble = document.createElement('div');
+                bubble.className = 'message-bubble loading-bubble';
+                bubble.innerHTML = `
+                    <div class="flex space-x-1 p-1">
+                        <span class="dot"></span>
+                        <span class="dot dot-2"></span>
+                        <span class="dot dot-3"></span>
+                    </div>
+                `;
+                
+                wrapper.appendChild(bubble);
+                chatHistoryDiv.appendChild(wrapper);
+                scrollToBottom();
+                return wrapper;
+            } else {
+                if (existingIndicator) {
+                    chatHistoryDiv.removeChild(existingIndicator);
+                }
+                return null;
+            }
+        }
+
+        const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        function clearChatHistory() {
+            if (isSending || isRecording) {
+                renderMessage("Waduh, lagi ada proses nih. Tunggu sebentar ya, bro!", 'model', true);
+                return;
+            }
+            
+            chatHistory = [];
+            chatHistoryDiv.innerHTML = '';
+            renderMessage(' Halo! Gue **Secret AI**, Lo bisa nanya apa pun, ya! Santai aja, bro/sis!', 'model');
+        }
+        
+        async function sendMessage() {
+            const prompt = promptInput.value.trim();
+            if (!prompt || isSending || isRecording) return;
+
+            promptInput.value = '';
+            autoResizeTextarea(promptInput); 
+            renderMessage(prompt, 'user');
+            
+            chatHistory.push({ role: 'user', parts: [{ text: prompt }] });
+
+            isSending = true;
+            updateButtonStates();
+            toggleLoadingIndicator(true);
+
+            let aiResponseText = '';
+            let isApiError = false;
+            let groundingSources = [];
+
+            try {
+                const useSearch = searchToggle.checked;
+                const tools = useSearch ? [{ "google_search": {} }] : undefined;
+                const payload = {
+                    contents: chatHistory,
+                    tools: tools, 
+                    systemInstruction: {
+                        parts: [{ text: "Anda adalah Asisten AI yang dikenal sebagai Secret AI, dibuat oleh Prince Xenzx. Balaslah semua pesan dengan menggunakan bahasa santai (tidak baku), gaul, dan ramah (contoh: pakai 'gue', 'lo', 'bro', 'sis', 'cuy'). Jadilah ringkas dan sangat membantu. Gunakan format Markdown sederhana untuk penekanan teks (misalnya, **bold**)." }]
+                    }
+                };
+
+                for (let retry = 0; retry < MAX_RETRIES; retry++) {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const status = response.status;
+                        const errorBody = await response.text(); 
+                        
+                        if (status === 403) {
+                            throw new Error(`403 Forbidden. **Error Izin API.** Pastikan kunci API Gemini valid dan layanan telah diaktifkan.`);
+                        } else if (status === 400) {
+                            throw new Error(`400 Bad Request. **Cek format pesan.** Balasan: ${errorBody.substring(0, 100)}...`);
+                        } else if (status === 429 && retry < MAX_RETRIES - 1) {
+                            const delayTime = INITIAL_DELAY * Math.pow(2, retry);
+                            console.warn(`Gagal (Status 429). Mencoba lagi dalam ${delayTime}ms...`);
+                            await delay(delayTime);
+                            continue;
+                        } else {
+                            throw new Error(`Status ${status}: ${response.statusText}. Rincian: ${errorBody.substring(0, 100)}...`);
+                        }
+                    } 
+                    
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        aiResponseText = candidate.content.parts[0].text;
+                        chatHistory.push({ role: 'model', parts: [{ text: aiResponseText }] });
+
+                        const groundingMetadata = candidate.groundingMetadata;
+                        if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                            groundingSources = groundingMetadata.groundingAttributions
+                                .map(attribution => ({ uri: attribution.web?.uri, title: attribution.web?.title }))
+                                .filter(source => source.uri);
+                        }
+                        break; 
+                    } else {
+                        aiResponseText = "Yah, gue nggak dapet balasan valid nih dari AI. Coba lagi ya.";
+                        isApiError = true;
+                        break;
+                    }
+                }
+            } catch (error) {
+                console.error("Kesalahan API yang Lebih Detail:", error);
+                aiResponseText = `Waduh, ada error nih pas proses permintaan lo: ${error.message}. Coba cek konsol untuk detail, atau coba lagi ya, bro/sis.`;
+                isApiError = true;
+            } finally {
+                toggleLoadingIndicator(false); 
+                renderMessage(aiResponseText, 'model', isApiError);
+                
+                if (groundingSources.length > 0 && !isApiError) {
+                    renderGroundingSources(groundingSources);
+                }
+
+                isSending = false;
+                updateButtonStates();
+            }
+        }
+        
+        let recognitionInstance = null;
+        
+        function startVoiceInput() {
+            if (isSending) return; 
+
+            if (isRecording) {
+                if (recognitionInstance) {
+                    recognitionInstance.stop();
+                }
+                return;
+            }
+
+            if (!('webkitSpeechRecognition' in window)) {
+                renderMessage('Browser lo gak support fitur Voice Input. Coba pake Chrome/Edge terbaru, ya!', 'model', true);
+                return;
+            }
+
+            recognitionInstance = new webkitSpeechRecognition();
+            recognitionInstance.lang = 'id-ID'; 
+            recognitionInstance.interimResults = false;
+            recognitionInstance.maxAlternatives = 1;
+
+            const handleRecordingEnd = () => {
+                isRecording = false;
+                promptInput.placeholder = 'Ketik pesan atau tekan mic untuk bicara...';
+                updateButtonStates();
+                recognitionInstance = null;
+            };
+
+            recognitionInstance.onstart = () => {
+                isRecording = true;
+                promptInput.placeholder = '🎙️ GUE DENGERIN NIH... BICARA SEKARANG! 🎙️'; 
+                updateButtonStates(); 
+                console.log('Merekam dimulai...');
+            };
+
+            recognitionInstance.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                promptInput.value = transcript;
+                autoResizeTextarea(promptInput);
+                
+                handleRecordingEnd(); 
+                if (transcript.trim() !== '') {
+                    sendMessage();
+                } else {
+                    renderMessage('Gue denger, tapi transkripnya kosong. Coba ngomong lebih jelas!', 'model', true);
+                }
+            };
+
+            recognitionInstance.onerror = (event) => {
+                handleRecordingEnd(); 
+                console.error('Error saat merekam suara:', event.error);
+                let errorMessage = '';
+                if (event.error === 'not-allowed') {
+                    errorMessage = 'Akses mikrofon ditolak. Cek pengaturan browser lo, ya.';
+                } else if (event.error === 'no-speech') {
+                     errorMessage = 'Gak ada suara terdeteksi. Coba ngomong lebih keras/dekat mikrofon.';
+                } else {
+                     errorMessage = `Gagal ngedengerin suara lo. Error: ${event.error}. Coba lagi.`;
+                }
+                renderMessage(errorMessage, 'model', true);
+            };
+
+            recognitionInstance.onend = () => {
+                if (isRecording) {
+                    handleRecordingEnd();
+                }
+                console.log('Merekam selesai.');
+            };
+
+            recognitionInstance.start();
+        }
+
+        // Inisialisasi: Aktifkan autoResize dan fokus pada input
+        document.addEventListener('DOMContentLoaded', () => {
+            promptInput.value = '';
+            autoResizeTextarea(promptInput);
+            promptInput.focus();
+            updateButtonStates(); 
+        });
+    </script>
+</body>
+</html>
+
